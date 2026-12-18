@@ -23,7 +23,7 @@ struct SettingsView: View {
                 }
                 .toggleStyle(.switch)
             }
-            Text("Bytewake 0.2 · data stays on your Mac")
+            Text("Bytewake 0.3 · data stays on your Mac")
                 .font(.system(size: 10)).foregroundStyle(Theme.textDim)
         }
     }
