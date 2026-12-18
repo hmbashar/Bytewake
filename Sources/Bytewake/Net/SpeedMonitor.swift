@@ -19,12 +19,14 @@ final class SpeedMonitor: ObservableObject {
     @Published private(set) var sessionDown: UInt64 = 0
     @Published private(set) var sessionUp: UInt64 = 0
 
+    let usage: UsageStore
     private var last: NetTotals
     private var lastTime: Date
     private var tick = 0
     private var timer: Timer?
 
-    init() {
+    init(usage: UsageStore) {
+        self.usage = usage
         last = InterfaceCounters.read()
         lastTime = Date()
         history = (0..<Self.historyLength).map { SpeedSample(id: $0 - Self.historyLength, down: 0, up: 0) }
@@ -58,6 +60,7 @@ final class SpeedMonitor: ObservableObject {
         peakUp = max(peakUp, u)
         sessionDown &+= dRx
         sessionUp &+= dTx
+        usage.record(rx: dRx, tx: dTx, at: now)
 
         tick += 1
         history.append(SpeedSample(id: tick, down: d, up: u))

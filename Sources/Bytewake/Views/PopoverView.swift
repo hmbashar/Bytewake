@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PopoverView: View {
     @ObservedObject var monitor: SpeedMonitor
+    @ObservedObject var usage: UsageStore
 
     private var chartMax: Double {
         let m = monitor.history.map { max($0.down, $0.up) }.max() ?? 0
@@ -16,6 +17,7 @@ struct PopoverView: View {
             speedCard(title: "UPLOAD", symbol: "arrow.up", value: monitor.up,
                       gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
             stats
+            usageCard
         }
         .padding(18)
         .frame(width: 340)
@@ -72,6 +74,37 @@ struct PopoverView: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+    }
+
+    private var usageCard: some View {
+        let u = usage.summary
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("DATA USAGE").font(.system(size: 10, weight: .bold)).tracking(1.4).foregroundStyle(Theme.textDim)
+            HStack(spacing: 0) {
+                usageColumn("Today", u.today)
+                usageColumn("7 days", u.week)
+                usageColumn("This month", u.month)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+    }
+
+    private func usageColumn(_ title: String, _ b: UsageBucket) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.textDim)
+            Text(Format.total(b.total))
+                .font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 6) {
+                Text("↓ " + Format.total(b.rx)).foregroundStyle(Theme.downA)
+                Text("↑ " + Format.total(b.tx)).foregroundStyle(Theme.upA)
+            }
+            .font(.system(size: 9, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var stats: some View {

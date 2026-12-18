@@ -9,11 +9,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct BytewakeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var monitor = SpeedMonitor()
+    @StateObject private var monitor: SpeedMonitor
+    @StateObject private var usage: UsageStore
+
+    init() {
+        let store = UsageStore()
+        _usage = StateObject(wrappedValue: store)
+        _monitor = StateObject(wrappedValue: SpeedMonitor(usage: store))
+    }
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(monitor: monitor)
+            PopoverView(monitor: monitor, usage: usage)
         } label: {
             let d = Format.speed(monitor.down), u = Format.speed(monitor.up)
             Text("↓ \(d.0) \(d.1)  ↑ \(u.0) \(u.1)")
