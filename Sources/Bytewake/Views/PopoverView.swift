@@ -3,6 +3,7 @@ import SwiftUI
 struct PopoverView: View {
     @ObservedObject var monitor: SpeedMonitor
     @ObservedObject var usage: UsageStore
+    @ObservedObject var budget: BudgetStore
     @StateObject private var nav = NavState()
     private var tab: Int { nav.tab }
 
@@ -22,6 +23,7 @@ struct PopoverView: View {
                           gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
                 stats
                 usageCard
+                BudgetCard(budget: budget)
             } else {
                 ReportView(usage: usage)
             }
