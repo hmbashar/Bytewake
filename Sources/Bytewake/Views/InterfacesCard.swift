@@ -13,7 +13,7 @@ struct InterfacesCard: View {
                 Button { monitor.toggle(i.name) } label: { row(i) }.buttonStyle(.plain)
             }
         }
-        .padding(14)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))

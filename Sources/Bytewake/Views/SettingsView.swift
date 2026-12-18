@@ -4,7 +4,7 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             card("SPEED UNITS") {
                 segmented(["Bytes (MB/s)", "Bits (Mb/s)"], selected: settings.useBits ? 1 : 0) { settings.useBits = $0 == 1 }
             }
@@ -33,7 +33,7 @@ struct SettingsView: View {
             Text(title).font(.system(size: 10, weight: .bold)).tracking(1.4).foregroundStyle(Theme.textDim)
             content()
         }
-        .padding(14)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))

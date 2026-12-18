@@ -5,6 +5,7 @@ struct PopoverView: View {
     @ObservedObject var usage: UsageStore
     @ObservedObject var budget: BudgetStore
     @ObservedObject var settings: AppSettings
+    @ObservedObject var apps: AppUsageStore
     @StateObject private var nav = NavState()
     private var tab: Int { nav.tab }
 
@@ -14,7 +15,7 @@ struct PopoverView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             header
             tabs
             if tab == 0 {
@@ -27,12 +28,14 @@ struct PopoverView: View {
                 InterfacesCard(monitor: monitor)
                 BudgetCard(budget: budget)
             } else if tab == 1 {
+                AppsView(store: apps)
+            } else if tab == 2 {
                 ReportView(usage: usage)
             } else {
                 SettingsView(settings: settings)
             }
         }
-        .padding(18)
+        .padding(12)
         .frame(width: 340)
         .background(Theme.background)
         .preferredColorScheme(.dark)
@@ -40,7 +43,7 @@ struct PopoverView: View {
 
     private var tabs: some View {
         HStack(spacing: 4) {
-            ForEach(Array(["Live", "Report", "Settings"].enumerated()), id: \.offset) { i, name in
+            ForEach(Array(["Live", "Apps", "Report", "Settings"].enumerated()), id: \.offset) { i, name in
                 Button { withAnimation(.easeOut(duration: 0.15)) { nav.tab = i } } label: {
                     Text(name).font(.system(size: 12, weight: .semibold, design: .rounded))
                         .frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -83,7 +86,7 @@ struct PopoverView: View {
     private func speedCard(title: String, symbol: String, value: Double,
                            gradient: LinearGradient, tint: Color, series: [Double]) -> some View {
         let (num, unit) = Format.speed(value)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .heavy)).foregroundStyle(gradient)
                 Text(title).font(.system(size: 10, weight: .bold)).tracking(1.4).foregroundStyle(Theme.textDim)
@@ -91,7 +94,7 @@ struct PopoverView: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(num)
-                    .font(.system(size: 38, weight: .semibold, design: .rounded))
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                 Text(unit)
@@ -99,16 +102,16 @@ struct PopoverView: View {
                     .foregroundStyle(Theme.textDim)
             }
             AreaChart(values: series, maxValue: chartMax, gradient: gradient, tint: tint)
-                .frame(height: 44)
+                .frame(height: 26)
         }
-        .padding(14)
+        .padding(10)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
     }
 
     private var usageCard: some View {
         let u = usage.summary
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 6) {
             Text("DATA USAGE").font(.system(size: 10, weight: .bold)).tracking(1.4).foregroundStyle(Theme.textDim)
             HStack(spacing: 0) {
                 usageColumn("Today", u.today)
@@ -116,7 +119,7 @@ struct PopoverView: View {
                 usageColumn("This month", u.month)
             }
         }
-        .padding(14)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
@@ -152,7 +155,7 @@ struct PopoverView: View {
                 .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, 10).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
     }

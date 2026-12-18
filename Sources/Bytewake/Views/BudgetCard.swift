@@ -31,22 +31,22 @@ struct BudgetCard: View {
                 stepButton("plus") { budget.adjust(by: 10) }
             }
         }
-        .padding(14)
+        .padding(10)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
     }
 
     private var ring: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(0.1), lineWidth: 7)
+            Circle().stroke(Color.white.opacity(0.1), lineWidth: 6)
             Circle().trim(from: 0, to: min(budget.fraction, 1))
-                .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeOut(duration: 0.5), value: budget.fraction)
             Text(budget.capGB > 0 ? "\(Int(budget.fraction * 100))%" : "—")
                 .font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
         }
-        .frame(width: 58, height: 58)
+        .frame(width: 46, height: 46)
     }
 
     private func stepButton(_ icon: String, action: @escaping () -> Void) -> some View {

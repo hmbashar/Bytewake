@@ -40,6 +40,7 @@ final class SpeedMonitor: ObservableObject {
 
     init(usage: UsageStore) {
         self.usage = usage
+        NettopCounters.shared.setExcluded(disabled)
         NettopCounters.shared.start()
         lastPer = Self.readCounters()
         lastTime = Date()
@@ -63,6 +64,7 @@ final class SpeedMonitor: ObservableObject {
     func toggle(_ name: String) {
         if disabled.contains(name) { disabled.remove(name) } else { disabled.insert(name) }
         UserDefaults.standard.set(Array(disabled), forKey: "disabledIfaces")
+        NettopCounters.shared.setExcluded(disabled)
         if let i = interfaces.firstIndex(where: { $0.name == name }) { interfaces[i].enabled.toggle() }
     }
 

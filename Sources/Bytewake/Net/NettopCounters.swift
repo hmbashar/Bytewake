@@ -10,6 +10,18 @@ final class NettopCounters: @unchecked Sendable {
     private var cumulative: [String: NetTotals] = [:]
     private var streams: [Stream] = []
     private var started = false
+    private var excluded: Set<String> = []
+    private var appSink: (([String: (UInt64, UInt64)]) -> Void)?
+
+    /// Receives per-app (rx, tx) deltas, about once per second, on a background queue.
+    func setAppSink(_ sink: @escaping ([String: (UInt64, UInt64)]) -> Void) {
+        lock.lock(); appSink = sink; lock.unlock()
+    }
+
+    /// Excluded mediums ("wifi"/"wired") are not counted anywhere.
+    func setExcluded(_ names: Set<String>) {
+        lock.lock(); excluded = names; lock.unlock()
+    }
 
     /// Names are "wifi" and "wired" (nettop's own medium names).
     func start() {
@@ -17,7 +29,7 @@ final class NettopCounters: @unchecked Sendable {
         guard !started else { return }
         started = true
         for medium in ["wifi", "wired"] {
-            let s = Stream(medium: medium) { [weak self] rx, tx in self?.add(medium, rx, tx) }
+            let s = Stream(medium: medium) { [weak self] rx, tx, apps in self?.add(medium, rx, tx, apps) }
             s.run()
             streams.append(s)
         }
@@ -32,16 +44,19 @@ final class NettopCounters: @unchecked Sendable {
         return cumulative
     }
 
-    private func add(_ name: String, _ rx: UInt64, _ tx: UInt64) {
-        lock.lock(); defer { lock.unlock() }
+    private func add(_ name: String, _ rx: UInt64, _ tx: UInt64, _ apps: [String: (UInt64, UInt64)]) {
+        lock.lock()
         var c = cumulative[name] ?? NetTotals()
         c.rx &+= rx; c.tx &+= tx
         cumulative[name] = c
+        let sink = excluded.contains(name) ? nil : appSink
+        lock.unlock()
+        if !apps.isEmpty { sink?(apps) }
     }
 
     private final class Stream: @unchecked Sendable {
         let medium: String
-        let onDelta: (UInt64, UInt64) -> Void
+        let onDelta: (UInt64, UInt64, [String: (UInt64, UInt64)]) -> Void
         private var process: Process?
         private var pipe: Pipe?
         private var buffer = ""
@@ -50,7 +65,7 @@ final class NettopCounters: @unchecked Sendable {
         private var haveBaseline = false
         private var stopped = false
 
-        init(medium: String, onDelta: @escaping (UInt64, UInt64) -> Void) {
+        init(medium: String, onDelta: @escaping (UInt64, UInt64, [String: (UInt64, UInt64)]) -> Void) {
             self.medium = medium; self.onDelta = onDelta
         }
 
@@ -78,6 +93,12 @@ final class NettopCounters: @unchecked Sendable {
         }
 
         func stop() { stopped = true; process?.terminate() }
+
+        /// "Google Chrome H.911" → "Google Chrome H" (drops the trailing pid).
+        static func appName(_ key: String) -> String {
+            guard let dot = key.lastIndex(of: "."), key[key.index(after: dot)...].allSatisfy(\.isNumber) else { return key }
+            return String(key[..<dot])
+        }
 
         private func consume(_ text: String) {
             // "\r\n" is a single Character in Swift, so split on unicode scalars instead.
@@ -108,13 +129,23 @@ final class NettopCounters: @unchecked Sendable {
             guard !current.isEmpty else { return }
             guard haveBaseline else { haveBaseline = true; return }
             var rx: UInt64 = 0, tx: UInt64 = 0
+            var apps: [String: (UInt64, UInt64)] = [:]
             for (k, v) in current {
+                // Security-software network filters (e.g. ESET) re-send traffic already counted for the real app.
+                if k.hasPrefix("com.eset") { continue }
+                var dr = v.0, dt = v.1               // process started since last sample
                 if let p = prev[k] {
-                    rx &+= v.0 >= p.0 ? v.0 - p.0 : 0
-                    tx &+= v.1 >= p.1 ? v.1 - p.1 : 0
-                } else { rx &+= v.0; tx &+= v.1 }   // process started since last sample
+                    dr = v.0 >= p.0 ? v.0 - p.0 : 0
+                    dt = v.1 >= p.1 ? v.1 - p.1 : 0
+                }
+                rx &+= dr; tx &+= dt
+                if dr > 0 || dt > 0 {
+                    let a = Self.appName(k)
+                    let o = apps[a] ?? (0, 0)
+                    apps[a] = (o.0 &+ dr, o.1 &+ dt)
+                }
             }
-            onDelta(rx, tx)
+            onDelta(rx, tx, apps)
         }
     }
 }

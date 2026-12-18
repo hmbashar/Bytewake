@@ -19,7 +19,7 @@ struct ReportView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             monthBar
             totals
             chart
@@ -86,20 +86,20 @@ struct ReportView: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     VStack(spacing: 0) {
-                        Rectangle().fill(Theme.up).frame(height: max(h * 96 * txShare, d.bucket.tx > 0 ? 1 : 0))
-                        Rectangle().fill(Theme.down).frame(height: max(h * 96 * (1 - txShare), d.bucket.rx > 0 ? 1 : 0))
+                        Rectangle().fill(Theme.up).frame(height: max(h * 72 * txShare, d.bucket.tx > 0 ? 1 : 0))
+                        Rectangle().fill(Theme.down).frame(height: max(h * 72 * (1 - txShare), d.bucket.rx > 0 ? 1 : 0))
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
                     .opacity(selected == nil || selected == d.day ? 1 : 0.45)
                     Rectangle().fill(selected == d.day ? Color.white : Color.white.opacity(0.12))
                         .frame(height: 2).padding(.top, 3)
                 }
-                .frame(maxWidth: .infinity).frame(height: 104)
+                .frame(maxWidth: .infinity).frame(height: 80)
                 .contentShape(Rectangle())
                 .onTapGesture { st.selected = d.day }
             }
         }
-        .padding(14)
+        .padding(10)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke))
     }
@@ -132,7 +132,7 @@ struct ReportView: View {
             }
             .font(.system(size: 8, weight: .medium)).foregroundStyle(Theme.textDim)
         }
-        .padding(14)
+        .padding(10)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke))
     }
