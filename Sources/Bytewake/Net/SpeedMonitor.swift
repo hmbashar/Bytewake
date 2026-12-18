@@ -41,7 +41,7 @@ final class SpeedMonitor: ObservableObject {
     init(usage: UsageStore) {
         self.usage = usage
         NettopCounters.shared.setExcluded(disabled)
-        NettopCounters.shared.start()
+        if NettopCounters.shared.isAvailable { NettopCounters.shared.start() }
         lastPer = Self.readCounters()
         lastTime = Date()
         history = (0..<Self.historyLength).map { SpeedSample(id: $0 - Self.historyLength, down: 0, up: 0) }
@@ -49,11 +49,19 @@ final class SpeedMonitor: ObservableObject {
     }
 
     private func start() {
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.sample() }
+        if NettopCounters.shared.isAvailable {
+            // Driven by the nettop poller: one sample per completed poll.
+            NettopCounters.shared.setTickHandler { [weak self] in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.sample() } }
+            }
+        } else {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.sample() }
+            }
+            t.tolerance = 0.1
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
         }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
     }
 
     /// nettop-derived counters (reliable); falls back to interface counters if nettop is missing.

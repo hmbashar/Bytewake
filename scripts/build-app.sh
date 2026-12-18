@@ -18,12 +18,13 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleExecutable</key><string>Bytewake</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 EOF
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+codesign --force --options runtime --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $APP"

@@ -167,7 +167,7 @@ struct ReportView: View {
 
 /// ObservableObject state holders (the @State macro needs full Xcode, so we avoid it).
 final class ReportState: ObservableObject {
-    @Published var month = Calendar.current.dateInterval(of: .month, for: Date())!.start
+    @Published var month = (Calendar.current.dateInterval(of: .month, for: Date())?.start ?? Date())
     @Published var selected: Int? = Calendar.current.component(.day, from: Date())
 }
 

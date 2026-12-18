@@ -27,9 +27,9 @@ final class AppUsageStore: ObservableObject {
     init(directory: URL? = nil) {
         let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Bytewake", isDirectory: true)
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        SecureFiles.prepare(directory: base)
         fileURL = base.appendingPathComponent("appusage.json")
-        if let d = try? Data(contentsOf: fileURL),
+        if let d = SecureFiles.read(fileURL),
            let v = try? JSONDecoder().decode([String: [String: UsageBucket]].self, from: d) { days = v }
         refresh()
 
@@ -38,6 +38,7 @@ final class AppUsageStore: ObservableObject {
         }
         let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.flushPending() } }
         let s = Timer(timeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.save() } }
+        t.tolerance = 0.5; s.tolerance = 5
         RunLoop.main.add(t, forMode: .common); RunLoop.main.add(s, forMode: .common)
         timers = [t, s]
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -93,6 +94,6 @@ final class AppUsageStore: ObservableObject {
         guard dirty else { return }
         let cutoff = dayFmt.string(from: Calendar.current.date(byAdding: .day, value: -35, to: Date()) ?? Date())
         days = days.filter { $0.key >= cutoff }
-        if let d = try? JSONEncoder().encode(days) { try? d.write(to: fileURL, options: .atomic); dirty = false }
+        if let d = try? JSONEncoder().encode(days) { SecureFiles.write(d, to: fileURL); dirty = false }
     }
 }

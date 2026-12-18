@@ -1,32 +1,39 @@
 import Foundation
 
 enum Format {
+    // Display preferences, set from AppSettings (main thread). -1 = automatic unit.
     nonisolated(unsafe) static var useBits = false
+    nonisolated(unsafe) static var speedScale = -1     // 1 = K, 2 = M, 3 = G
+    nonisolated(unsafe) static var usageScale = -1     // 2 = MB, 3 = GB, 4 = TB
+    nonisolated(unsafe) static var base1024 = false
 
-    /// Splits a byte value into a number string and unit, e.g. ("1.24", "MB").
-    static func bytes(_ value: Double) -> (String, String) {
-        let units = ["B", "KB", "MB", "GB", "TB"]
-        var v = max(value, 0)
+    private static var base: Double { base1024 ? 1024 : 1000 }
+
+    private static func scaled(_ value: Double, units: [String], fixed: Int) -> (String, String) {
+        var x = max(value, 0)
         var i = 0
-        while v >= 1000 && i < units.count - 1 { v /= 1000; i += 1 }
+        if fixed >= 0 {
+            i = min(fixed, units.count - 1)
+            x /= pow(base, Double(i))
+        } else {
+            while x >= base && i < units.count - 1 { x /= base; i += 1 }
+        }
         let s: String
-        if i == 0 { s = String(format: "%.0f", v) }
-        else if v >= 100 { s = String(format: "%.0f", v) }
-        else if v >= 10 { s = String(format: "%.1f", v) }
-        else { s = String(format: "%.2f", v) }
+        if i == 0 || x >= 100 { s = String(format: "%.0f", x) }
+        else if x >= 10 { s = String(format: "%.1f", x) }
+        else { s = String(format: "%.2f", x) }
         return (s, units[i])
     }
 
+    /// Byte total split into number and unit, e.g. ("1.24", "GB").
+    static func bytes(_ value: Double) -> (String, String) {
+        scaled(value, units: ["B", "KB", "MB", "GB", "TB"], fixed: usageScale)
+    }
+
     static func speed(_ bytesPerSec: Double) -> (String, String) {
-        if useBits {
-            let units = ["b", "Kb", "Mb", "Gb"]
-            var v = max(bytesPerSec, 0) * 8
-            var i = 0
-            while v >= 1000 && i < units.count - 1 { v /= 1000; i += 1 }
-            let s = v >= 100 || i == 0 ? String(format: "%.0f", v) : v >= 10 ? String(format: "%.1f", v) : String(format: "%.2f", v)
-            return (s, units[i] + "/s")
-        }
-        let (n, u) = bytes(bytesPerSec)
+        let (n, u) = useBits
+            ? scaled(bytesPerSec * 8, units: ["b", "Kb", "Mb", "Gb", "Tb"], fixed: speedScale)
+            : scaled(bytesPerSec, units: ["B", "KB", "MB", "GB", "TB"], fixed: speedScale)
         return (n, u + "/s")
     }
 

@@ -21,6 +21,7 @@ final class UsageStore: ObservableObject {
 
     private let fileURL: URL
     private var dirty = false
+    private var lastRefresh = Date.distantPast
     private var saveTimer: Timer?
     private let hourFmt: DateFormatter = {
         let f = DateFormatter()
@@ -33,7 +34,7 @@ final class UsageStore: ObservableObject {
         let base = directory ?? FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Bytewake", isDirectory: true)
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        SecureFiles.prepare(directory: base)
         fileURL = base.appendingPathComponent("usage.json")
         load()
         refreshSummary()
@@ -56,7 +57,8 @@ final class UsageStore: ObservableObject {
         b.tx &+= tx
         buckets[key] = b
         dirty = true
-        refreshSummary(now: date)
+        // The summary walks all buckets; refresh at most every 2 s.
+        if date.timeIntervalSince(lastRefresh) >= 2 { lastRefresh = date; refreshSummary(now: date) }
     }
 
     /// Sum of buckets whose day key (yyyy-MM-dd) is in the given range.
@@ -121,12 +123,12 @@ final class UsageStore: ObservableObject {
 
     func save() {
         guard dirty, let data = try? JSONEncoder().encode(buckets) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        SecureFiles.write(data, to: fileURL)
         dirty = false
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
+        guard let data = SecureFiles.read(fileURL),
               let decoded = try? JSONDecoder().decode([String: UsageBucket].self, from: data) else { return }
         buckets = decoded
     }

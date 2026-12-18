@@ -10,6 +10,7 @@ Free, open-source macOS menu bar network speed meter and data-usage tracker — 
 - Monthly data cap with ring gauge and 80% / 100% notifications
 - Wi-Fi / Ethernet connections with include/exclude toggles
 - Top apps by data usage (Today / 7 days / Month)
+- Units: bytes or bits, fixed K/M/G or auto, 1000 or 1024 base
 - Launch at login, custom icon, DMG packaging
 
 ## Build

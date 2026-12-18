@@ -1,21 +1,43 @@
 import Foundation
 
-/// Cumulative byte counters built from `nettop` (the kernel's NetworkStatistics),
-/// used because some Macs never update the rx counters of the Wi-Fi interface (en1).
-/// One `nettop` per medium is run behind a pty (`script`) so output is line-buffered.
+/// Cumulative byte counters built from `nettop` (the kernel's NetworkStatistics), used because some
+/// Macs never update the Wi-Fi receive counters (en1).
+///
+/// Performance: a continuously running `nettop` burns more than a CPU core, so instead a short-lived
+/// one-shot `nettop -L 1` is run once per second per medium (a few ms of CPU each, no lingering child).
 final class NettopCounters: @unchecked Sendable {
     static let shared = NettopCounters()
+    static let executable = "/usr/bin/nettop"
+    private static let mediums = ["wifi", "wired"]
 
     private let lock = NSLock()
+    private let queue = DispatchQueue(label: "app.bytewake.nettop", qos: .utility)
+    private var timer: DispatchSourceTimer?
+    private var busy = false
     private var cumulative: [String: NetTotals] = [:]
-    private var streams: [Stream] = []
-    private var started = false
     private var excluded: Set<String> = []
     private var appSink: (([String: (UInt64, UInt64)]) -> Void)?
+    private var tickHandler: (() -> Void)?
+    private var prev: [String: [String: (UInt64, UInt64)]] = [:]
+    private var baseline: Set<String> = []
+    private var idleSkips: [String: Int] = [:]   // idle mediums (e.g. unplugged Ethernet) are polled less often
 
-    /// Receives per-app (rx, tx) deltas, about once per second, on a background queue.
+    /// Only run the system tool if it is the genuine, root-owned, non-writable binary.
+    var isAvailable: Bool {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: Self.executable),
+              (a[.ownerAccountID] as? NSNumber)?.intValue == 0,
+              let perm = (a[.posixPermissions] as? NSNumber)?.intValue, perm & 0o022 == 0
+        else { return false }
+        return FileManager.default.isExecutableFile(atPath: Self.executable)
+    }
+
     func setAppSink(_ sink: @escaping ([String: (UInt64, UInt64)]) -> Void) {
         lock.lock(); appSink = sink; lock.unlock()
+    }
+
+    /// Called (off the main thread) after every completed poll.
+    func setTickHandler(_ h: @escaping () -> Void) {
+        lock.lock(); tickHandler = h; lock.unlock()
     }
 
     /// Excluded mediums ("wifi"/"wired") are not counted anywhere.
@@ -23,129 +45,108 @@ final class NettopCounters: @unchecked Sendable {
         lock.lock(); excluded = names; lock.unlock()
     }
 
-    /// Names are "wifi" and "wired" (nettop's own medium names).
-    func start() {
-        lock.lock(); defer { lock.unlock() }
-        guard !started else { return }
-        started = true
-        for medium in ["wifi", "wired"] {
-            let s = Stream(medium: medium) { [weak self] rx, tx, apps in self?.add(medium, rx, tx, apps) }
-            s.run()
-            streams.append(s)
-        }
-    }
-
-    func stop() { streams.forEach { $0.stop() } }
-
-    var isAvailable: Bool { FileManager.default.isExecutableFile(atPath: "/usr/bin/nettop") }
-
     func readAll() -> [String: NetTotals] {
         lock.lock(); defer { lock.unlock() }
         return cumulative
     }
 
-    private func add(_ name: String, _ rx: UInt64, _ tx: UInt64, _ apps: [String: (UInt64, UInt64)]) {
+    func start() {
+        lock.lock(); defer { lock.unlock() }
+        guard timer == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now(), repeating: 1.0, leeway: .milliseconds(100))
+        t.setEventHandler { [weak self] in self?.poll() }
+        t.resume()
+        timer = t
+    }
+
+    func stop() {
+        lock.lock(); timer?.cancel(); timer = nil; lock.unlock()
+    }
+
+    private func poll() {
         lock.lock()
-        var c = cumulative[name] ?? NetTotals()
+        if busy { lock.unlock(); return }
+        busy = true
+        lock.unlock()
+        for medium in Self.mediums {
+            lock.lock()
+            let skip = idleSkips[medium] ?? 0
+            if skip > 0 { idleSkips[medium] = skip - 1 }
+            lock.unlock()
+            if skip > 0 { continue }
+            guard let out = Self.run(medium: medium) else { continue }
+            let empty = !out.contains { $0.isNumber }
+            lock.lock(); idleSkips[medium] = empty ? 4 : 0; lock.unlock()
+            ingest(medium: medium, output: out)
+        }
+        lock.lock(); busy = false; let h = tickHandler; lock.unlock()
+        h?()
+    }
+
+    private static func run(medium: String) -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: executable)
+        p.arguments = ["-P", "-L", "1", "-s", "1", "-t", medium, "-J", "bytes_in,bytes_out"]
+        p.environment = ["PATH": "/usr/bin:/bin", "LANG": "C"]   // minimal, fixed environment
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        // Never let a hung child linger.
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { if p.isRunning { p.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard data.count < 4_000_000 else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func ingest(medium: String, output: String) {
+        var current: [String: (UInt64, UInt64)] = [:]
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let f = raw.split(separator: ",", omittingEmptySubsequences: false)
+            guard f.count >= 3, let rx = UInt64(f[f.count - 3]), let tx = UInt64(f[f.count - 2]) else { continue }
+            current[f[0..<(f.count - 3)].joined(separator: ",")] = (rx, tx)
+        }
+        lock.lock()
+        let previous = prev[medium] ?? [:]
+        prev[medium] = current
+        let isBaseline = !baseline.contains(medium)
+        if isBaseline { baseline.insert(medium) }
+        let skip = excluded.contains(medium)
+        lock.unlock()
+        guard !current.isEmpty, !isBaseline else { return }
+
+        var rx: UInt64 = 0, tx: UInt64 = 0
+        var apps: [String: (UInt64, UInt64)] = [:]
+        for (k, v) in current {
+            // Security-software network filters (e.g. ESET) re-send traffic already counted for the real app.
+            if k.hasPrefix("com.eset") { continue }
+            var dr = v.0, dt = v.1                     // process started since last sample
+            if let p = previous[k] {
+                dr = v.0 >= p.0 ? v.0 - p.0 : 0
+                dt = v.1 >= p.1 ? v.1 - p.1 : 0
+            }
+            rx &+= dr; tx &+= dt
+            if dr > 0 || dt > 0 {
+                let a = Self.appName(k)
+                let o = apps[a] ?? (0, 0)
+                apps[a] = (o.0 &+ dr, o.1 &+ dt)
+            }
+        }
+        lock.lock()
+        var c = cumulative[medium] ?? NetTotals()
         c.rx &+= rx; c.tx &+= tx
-        cumulative[name] = c
-        let sink = excluded.contains(name) ? nil : appSink
+        cumulative[medium] = c
+        let sink = skip ? nil : appSink
         lock.unlock()
         if !apps.isEmpty { sink?(apps) }
     }
 
-    private final class Stream: @unchecked Sendable {
-        let medium: String
-        let onDelta: (UInt64, UInt64, [String: (UInt64, UInt64)]) -> Void
-        private var process: Process?
-        private var pipe: Pipe?
-        private var buffer = ""
-        private var prev: [String: (UInt64, UInt64)] = [:]
-        private var current: [String: (UInt64, UInt64)] = [:]
-        private var haveBaseline = false
-        private var stopped = false
-
-        init(medium: String, onDelta: @escaping (UInt64, UInt64, [String: (UInt64, UInt64)]) -> Void) {
-            self.medium = medium; self.onDelta = onDelta
-        }
-
-        func run() {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/script")
-            p.arguments = ["-q", "/dev/null", "/usr/bin/nettop", "-P", "-L", "0", "-s", "1",
-                           "-t", medium, "-J", "bytes_in,bytes_out"]
-            let pipe = Pipe()
-            self.pipe = pipe
-            p.standardOutput = pipe
-            p.standardInput = FileHandle.nullDevice
-            p.standardError = FileHandle.nullDevice
-            p.terminationHandler = { [weak self] _ in
-                guard let self, !self.stopped else { return }
-                DispatchQueue.global().asyncAfter(deadline: .now() + 3) { self.run() }
-            }
-            pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-                let d = h.availableData
-                if d.isEmpty { h.readabilityHandler = nil; return }
-                self?.consume(String(decoding: d, as: UTF8.self))
-            }
-            try? p.run()
-            process = p
-        }
-
-        func stop() { stopped = true; process?.terminate() }
-
-        /// "Google Chrome H.911" → "Google Chrome H" (drops the trailing pid).
-        static func appName(_ key: String) -> String {
-            guard let dot = key.lastIndex(of: "."), key[key.index(after: dot)...].allSatisfy(\.isNumber) else { return key }
-            return String(key[..<dot])
-        }
-
-        private func consume(_ text: String) {
-            // "\r\n" is a single Character in Swift, so split on unicode scalars instead.
-            var scalars = String.UnicodeScalarView()
-            scalars.append(contentsOf: (buffer + text).unicodeScalars)
-            var line = String.UnicodeScalarView()
-            var rest = String.UnicodeScalarView()
-            var lines: [String] = []
-            for u in scalars {
-                if u == "\n" { lines.append(String(line).trimmingCharacters(in: .whitespacesAndNewlines)); line = .init() }
-                else if u != "\r" { line.append(u) }
-            }
-            rest = line
-            buffer = String(rest)
-            lines.forEach(handle)
-        }
-
-        private func handle(_ line: String) {
-            if line.hasPrefix(",bytes_in") { finishSample(); return }
-            let f = line.split(separator: ",", omittingEmptySubsequences: false)
-            guard f.count >= 3, let rx = UInt64(f[f.count - 3]), let tx = UInt64(f[f.count - 2]) else { return }
-            current[f[0..<(f.count - 3)].joined(separator: ",")] = (rx, tx)
-        }
-
-        /// Called when the next sample's header arrives: the previous sample is complete.
-        private func finishSample() {
-            defer { prev = current; current = [:] }
-            guard !current.isEmpty else { return }
-            guard haveBaseline else { haveBaseline = true; return }
-            var rx: UInt64 = 0, tx: UInt64 = 0
-            var apps: [String: (UInt64, UInt64)] = [:]
-            for (k, v) in current {
-                // Security-software network filters (e.g. ESET) re-send traffic already counted for the real app.
-                if k.hasPrefix("com.eset") { continue }
-                var dr = v.0, dt = v.1               // process started since last sample
-                if let p = prev[k] {
-                    dr = v.0 >= p.0 ? v.0 - p.0 : 0
-                    dt = v.1 >= p.1 ? v.1 - p.1 : 0
-                }
-                rx &+= dr; tx &+= dt
-                if dr > 0 || dt > 0 {
-                    let a = Self.appName(k)
-                    let o = apps[a] ?? (0, 0)
-                    apps[a] = (o.0 &+ dr, o.1 &+ dt)
-                }
-            }
-            onDelta(rx, tx, apps)
-        }
+    /// "Google Chrome H.911" → "Google Chrome H" (drops the trailing pid).
+    static func appName(_ key: String) -> String {
+        guard let dot = key.lastIndex(of: "."), key[key.index(after: dot)...].allSatisfy(\.isNumber) else { return key }
+        return String(key[..<dot])
     }
 }

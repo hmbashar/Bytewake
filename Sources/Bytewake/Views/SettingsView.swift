@@ -5,8 +5,18 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            card("SPEED UNITS") {
+            card("UNITS") {
                 segmented(["Bytes (MB/s)", "Bits (Mb/s)"], selected: settings.useBits ? 1 : 0) { settings.useBits = $0 == 1 }
+                label("Speed unit")
+                segmented(["Auto", "K", "M", "G"], selected: [-1, 1, 2, 3].firstIndex(of: settings.speedScale) ?? 0) {
+                    settings.speedScale = [-1, 1, 2, 3][$0]
+                }
+                label("Usage unit")
+                segmented(["Auto", "MB", "GB", "TB"], selected: [-1, 2, 3, 4].firstIndex(of: settings.usageScale) ?? 0) {
+                    settings.usageScale = [-1, 2, 3, 4][$0]
+                }
+                label("Size base")
+                segmented(["1000 (KB)", "1024 (KiB)"], selected: settings.base1024 ? 1 : 0) { settings.base1024 = $0 == 1 }
             }
             card("MENU BAR") {
                 segmented(MenuBarStyle.allCases.map(\.rawValue),
@@ -23,9 +33,13 @@ struct SettingsView: View {
                 }
                 .toggleStyle(.switch)
             }
-            Text("Bytewake 0.3 · data stays on your Mac")
+            Text("Bytewake 0.4 · data stays on your Mac")
                 .font(.system(size: 10)).foregroundStyle(Theme.textDim)
         }
+    }
+
+    private func label(_ t: String) -> some View {
+        Text(t).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.textDim)
     }
 
     private func card<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

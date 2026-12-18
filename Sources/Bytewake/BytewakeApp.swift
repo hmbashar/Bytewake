@@ -3,7 +3,17 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // Save data on SIGTERM/SIGINT (e.g. `kill`) instead of losing the last 30 s.
+        for sig in [SIGTERM, SIGINT] {
+            signal(sig, SIG_IGN)
+            let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            src.setEventHandler { NSApp.terminate(nil) }
+            src.resume()
+            signalSources.append(src)
+        }
     }
+
+    private var signalSources: [DispatchSourceSignal] = []
 
     func applicationWillTerminate(_ notification: Notification) {
         NettopCounters.shared.stop()
