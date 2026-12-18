@@ -1,6 +1,8 @@
 import Foundation
 
 enum Format {
+    nonisolated(unsafe) static var useBits = false
+
     /// Splits a byte value into a number string and unit, e.g. ("1.24", "MB").
     static func bytes(_ value: Double) -> (String, String) {
         let units = ["B", "KB", "MB", "GB", "TB"]
@@ -16,6 +18,14 @@ enum Format {
     }
 
     static func speed(_ bytesPerSec: Double) -> (String, String) {
+        if useBits {
+            let units = ["b", "Kb", "Mb", "Gb"]
+            var v = max(bytesPerSec, 0) * 8
+            var i = 0
+            while v >= 1000 && i < units.count - 1 { v /= 1000; i += 1 }
+            let s = v >= 100 || i == 0 ? String(format: "%.0f", v) : v >= 10 ? String(format: "%.1f", v) : String(format: "%.2f", v)
+            return (s, units[i] + "/s")
+        }
         let (n, u) = bytes(bytesPerSec)
         return (n, u + "/s")
     }

@@ -16,6 +16,7 @@ struct BytewakeApp: App {
     @StateObject private var monitor: SpeedMonitor
     @StateObject private var usage: UsageStore
     @StateObject private var budget: BudgetStore
+    @StateObject private var settings = AppSettings()
 
     init() {
         let store = UsageStore()
@@ -26,10 +27,9 @@ struct BytewakeApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(monitor: monitor, usage: usage, budget: budget)
+            PopoverView(monitor: monitor, usage: usage, budget: budget, settings: settings)
         } label: {
-            let d = Format.speed(monitor.down), u = Format.speed(monitor.up)
-            Text("↓ \(d.0) \(d.1)  ↑ \(u.0) \(u.1)")
+            Text(settings.menuBarText(down: monitor.down, up: monitor.up))
                 .monospacedDigit()
         }
         .menuBarExtraStyle(.window)

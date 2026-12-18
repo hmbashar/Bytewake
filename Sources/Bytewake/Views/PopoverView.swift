@@ -4,6 +4,7 @@ struct PopoverView: View {
     @ObservedObject var monitor: SpeedMonitor
     @ObservedObject var usage: UsageStore
     @ObservedObject var budget: BudgetStore
+    @ObservedObject var settings: AppSettings
     @StateObject private var nav = NavState()
     private var tab: Int { nav.tab }
 
@@ -25,8 +26,10 @@ struct PopoverView: View {
                 usageCard
                 InterfacesCard(monitor: monitor)
                 BudgetCard(budget: budget)
-            } else {
+            } else if tab == 1 {
                 ReportView(usage: usage)
+            } else {
+                SettingsView(settings: settings)
             }
         }
         .padding(18)
@@ -37,7 +40,7 @@ struct PopoverView: View {
 
     private var tabs: some View {
         HStack(spacing: 4) {
-            ForEach(Array(["Live", "Report"].enumerated()), id: \.offset) { i, name in
+            ForEach(Array(["Live", "Report", "Settings"].enumerated()), id: \.offset) { i, name in
                 Button { withAnimation(.easeOut(duration: 0.15)) { nav.tab = i } } label: {
                     Text(name).font(.system(size: 12, weight: .semibold, design: .rounded))
                         .frame(maxWidth: .infinity).padding(.vertical, 6)
