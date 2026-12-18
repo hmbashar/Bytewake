@@ -29,6 +29,8 @@ enum InterfaceKind: String {
     }
 
     static func kind(for name: String, in map: [String: InterfaceKind]) -> InterfaceKind {
+        if name == "wifi" { return .wifi }
+        if name == "wired" { return .ethernet }
         if name.hasPrefix("pdp_ip") { return .cellular }
         return map[name] ?? .other
     }

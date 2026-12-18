@@ -40,7 +40,8 @@ final class SpeedMonitor: ObservableObject {
 
     init(usage: UsageStore) {
         self.usage = usage
-        lastPer = InterfaceCounters.readAll()
+        NettopCounters.shared.start()
+        lastPer = Self.readCounters()
         lastTime = Date()
         history = (0..<Self.historyLength).map { SpeedSample(id: $0 - Self.historyLength, down: 0, up: 0) }
         start()
@@ -54,6 +55,11 @@ final class SpeedMonitor: ObservableObject {
         timer = t
     }
 
+    /// nettop-derived counters (reliable); falls back to interface counters if nettop is missing.
+    private static func readCounters() -> [String: NetTotals] {
+        NettopCounters.shared.isAvailable ? NettopCounters.shared.readAll() : InterfaceCounters.readAll()
+    }
+
     func toggle(_ name: String) {
         if disabled.contains(name) { disabled.remove(name) } else { disabled.insert(name) }
         UserDefaults.standard.set(Array(disabled), forKey: "disabledIfaces")
@@ -63,7 +69,7 @@ final class SpeedMonitor: ObservableObject {
     private func sample() {
         let now = Date()
         if now.timeIntervalSince(kindsStamp) > 30 { kinds = InterfaceKind.map(); kindsStamp = now }
-        let cur = InterfaceCounters.readAll()
+        let cur = Self.readCounters()
         let dt = max(now.timeIntervalSince(lastTime), 0.001)
         lastTime = now
 
