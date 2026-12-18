@@ -1,8 +1,8 @@
 # Bytewake
 
-Free, open-source macOS menu bar network speed meter and data-usage tracker — a DU Meter alternative.
+Free, open-source macOS menu bar network speed meter and data-usage tracker — a DU Meter alternative. Live download/upload speed, daily and monthly data usage reports, data cap alerts and per-app usage, with a premium dark design. Native SwiftUI, no telemetry.
 
-Designed and developed by Md Abul Bashar — [github.com/hmbashar/Bytewake](https://github.com/hmbashar/Bytewake). © 2026 Md Abul Bashar. All rights reserved.
+Designed and developed by Md Abul Bashar — [github.com/hmbashar/Bytewake](https://github.com/hmbashar/Bytewake). Open source under the [MIT License](LICENSE).
 
 ## Features
 - Live ↓/↑ speed in the menu bar (Down + Up, Down only, Compact; bytes or bits)
@@ -34,4 +34,8 @@ Data is stored locally in `~/Library/Application Support/Bytewake`. No network a
 - Cellular is not tracked separately. Widgets need full Xcode and are not built.
 - Build is ad-hoc signed; other Macs show a Gatekeeper warning until Developer ID signing.
 
-See `docs/PLAN.md` for the roadmap.
+## Contributing
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Roadmap: `docs/PLAN.md`.
+
+## License
+[MIT](LICENSE) © 2026 Md Abul Bashar

@@ -44,7 +44,7 @@ struct SettingsView: View {
             Text("Designed & developed by Md Abul Bashar").font(.system(size: 10)).foregroundStyle(Theme.textDim)
             Link("github.com/hmbashar/Bytewake", destination: URL(string: "https://github.com/hmbashar/Bytewake")!)
                 .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.downA)
-            Text("© 2026 Md Abul Bashar. All rights reserved.").font(.system(size: 9)).foregroundStyle(Theme.textDim)
+            Text("© 2026 Md Abul Bashar. MIT License.").font(.system(size: 9)).foregroundStyle(Theme.textDim)
             Text("Your data stays on your Mac.").font(.system(size: 9)).foregroundStyle(Theme.textDim)
         }
         .frame(maxWidth: .infinity)
