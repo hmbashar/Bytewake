@@ -33,9 +33,21 @@ struct SettingsView: View {
                 }
                 .toggleStyle(.switch)
             }
-            Text("Bytewake 0.4 · data stays on your Mac")
-                .font(.system(size: 10)).foregroundStyle(Theme.textDim)
+            about
         }
+    }
+
+    private var about: some View {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4"
+        return VStack(spacing: 3) {
+            Text("Bytewake \(v)").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text("Designed & developed by hmbashar").font(.system(size: 10)).foregroundStyle(Theme.textDim)
+            Link("github.com/hmbashar", destination: URL(string: "https://github.com/hmbashar")!)
+                .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.downA)
+            Text("© 2026 hmbashar. All rights reserved.").font(.system(size: 9)).foregroundStyle(Theme.textDim)
+            Text("Your data stays on your Mac.").font(.system(size: 9)).foregroundStyle(Theme.textDim)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func label(_ t: String) -> some View {

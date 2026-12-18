@@ -23,6 +23,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>© 2026 hmbashar. All rights reserved.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 </dict></plist>
 EOF

@@ -2,6 +2,8 @@
 
 Free, open-source macOS menu bar network speed meter and data-usage tracker — a DU Meter alternative.
 
+Designed and developed by [hmbashar](https://github.com/hmbashar). © 2026 hmbashar. All rights reserved.
+
 ## Features
 - Live ↓/↑ speed in the menu bar (Down + Up, Down only, Compact; bytes or bits)
 - Popover with live charts, peak speeds and session totals
