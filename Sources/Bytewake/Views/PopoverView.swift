@@ -23,6 +23,7 @@ struct PopoverView: View {
                           gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
                 stats
                 usageCard
+                InterfacesCard(monitor: monitor)
                 BudgetCard(budget: budget)
             } else {
                 ReportView(usage: usage)
