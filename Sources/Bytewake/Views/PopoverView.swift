@@ -3,6 +3,8 @@ import SwiftUI
 struct PopoverView: View {
     @ObservedObject var monitor: SpeedMonitor
     @ObservedObject var usage: UsageStore
+    @StateObject private var nav = NavState()
+    private var tab: Int { nav.tab }
 
     private var chartMax: Double {
         let m = monitor.history.map { max($0.down, $0.up) }.max() ?? 0
@@ -12,17 +14,39 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 14) {
             header
-            speedCard(title: "DOWNLOAD", symbol: "arrow.down", value: monitor.down,
-                      gradient: Theme.down, tint: Theme.downA, series: monitor.history.map(\.down))
-            speedCard(title: "UPLOAD", symbol: "arrow.up", value: monitor.up,
-                      gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
-            stats
-            usageCard
+            tabs
+            if tab == 0 {
+                speedCard(title: "DOWNLOAD", symbol: "arrow.down", value: monitor.down,
+                          gradient: Theme.down, tint: Theme.downA, series: monitor.history.map(\.down))
+                speedCard(title: "UPLOAD", symbol: "arrow.up", value: monitor.up,
+                          gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
+                stats
+                usageCard
+            } else {
+                ReportView(usage: usage)
+            }
         }
         .padding(18)
         .frame(width: 340)
         .background(Theme.background)
         .preferredColorScheme(.dark)
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(["Live", "Report"].enumerated()), id: \.offset) { i, name in
+                Button { withAnimation(.easeOut(duration: 0.15)) { nav.tab = i } } label: {
+                    Text(name).font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(tab == i ? Color.white.opacity(0.14) : .clear))
+                        .foregroundStyle(tab == i ? .white : Theme.textDim)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.panel))
     }
 
     private var header: some View {

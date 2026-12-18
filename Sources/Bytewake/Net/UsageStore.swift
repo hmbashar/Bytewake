@@ -80,6 +80,45 @@ final class UsageStore: ObservableObject {
                                month: total(from: monthStart, to: now))
     }
 
+    struct DayUsage: Identifiable {
+        let day: Int
+        let key: String
+        var bucket: UsageBucket
+        var id: Int { day }
+    }
+
+    /// One entry per day of the month containing `month` (zeros for days without traffic).
+    func dailyUsage(in month: Date) -> [DayUsage] {
+        let cal = Calendar.current
+        let days = cal.range(of: .day, in: .month, for: month)?.count ?? 30
+        let prefix = String(hourFmt.string(from: month).prefix(8))
+        return (1...days).map { d in
+            let key = prefix + String(format: "%02d", d)
+            var b = UsageBucket()
+            for h in 0..<24 {
+                if let v = buckets[key + "T" + String(format: "%02d", h)] { b.rx &+= v.rx; b.tx &+= v.tx }
+            }
+            return DayUsage(day: d, key: key, bucket: b)
+        }
+    }
+
+    func hourlyUsage(day key: String) -> [UsageBucket] {
+        (0..<24).map { buckets[key + "T" + String(format: "%02d", $0)] ?? UsageBucket() }
+    }
+
+    var earliestMonth: Date? {
+        guard let k = buckets.keys.min() else { return nil }
+        return hourFmt.date(from: k)
+    }
+
+    func csv(for month: Date) -> String {
+        var out = "date,download_bytes,upload_bytes,total_bytes\n"
+        for d in dailyUsage(in: month) {
+            out += "\(d.key),\(d.bucket.rx),\(d.bucket.tx),\(d.bucket.total)\n"
+        }
+        return out
+    }
+
     func save() {
         guard dirty, let data = try? JSONEncoder().encode(buckets) else { return }
         try? data.write(to: fileURL, options: .atomic)

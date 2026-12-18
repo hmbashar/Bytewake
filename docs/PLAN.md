@@ -19,7 +19,7 @@ Dark glass popover, aurora gradients (cyan→violet download, amber→rose uploa
 ## Phases
 1. ✅ **Live speed** — menu bar ↓/↑ readout, popover with live chart, peak and session totals, .app packaging.
 2. ✅ **Usage tracking** — persistent hourly buckets; today / week / month totals.
-3. **Reports** — daily bars for the month, month picker, per-day detail, CSV export.
+3. ✅ **Reports** — daily bars for the month, month picker, per-day detail, CSV export.
 4. **Monthly budget** — data cap with ring gauge, threshold notifications.
 5. **Per-interface view** — Wi-Fi / Ethernet / Cellular split, interface picker.
 6. **Polish** — settings (units bits/bytes, menu bar style, launch at login), app icon, dmg release script, GitHub release.
