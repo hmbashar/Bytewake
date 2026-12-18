@@ -1,0 +1,96 @@
+import SwiftUI
+
+struct PopoverView: View {
+    @ObservedObject var monitor: SpeedMonitor
+
+    private var chartMax: Double {
+        let m = monitor.history.map { max($0.down, $0.up) }.max() ?? 0
+        return max(m * 1.15, 50_000)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            header
+            speedCard(title: "DOWNLOAD", symbol: "arrow.down", value: monitor.down,
+                      gradient: Theme.down, tint: Theme.downA, series: monitor.history.map(\.down))
+            speedCard(title: "UPLOAD", symbol: "arrow.up", value: monitor.up,
+                      gradient: Theme.up, tint: Theme.upA, series: monitor.history.map(\.up))
+            stats
+        }
+        .padding(18)
+        .frame(width: 340)
+        .background(Theme.background)
+        .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        HStack {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.down)
+                Text("Bytewake")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            Spacer()
+            HStack(spacing: 5) {
+                Circle().fill(Color.green).frame(width: 6, height: 6)
+                Text("LIVE").font(.system(size: 10, weight: .bold)).tracking(1.2)
+                    .foregroundStyle(Theme.textDim)
+            }
+            Button { NSApp.terminate(nil) } label: {
+                Image(systemName: "power").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.textDim)
+            }
+            .buttonStyle(.plain)
+            .help("Quit Bytewake")
+        }
+    }
+
+    private func speedCard(title: String, symbol: String, value: Double,
+                           gradient: LinearGradient, tint: Color, series: [Double]) -> some View {
+        let (num, unit) = Format.speed(value)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .heavy)).foregroundStyle(gradient)
+                Text(title).font(.system(size: 10, weight: .bold)).tracking(1.4).foregroundStyle(Theme.textDim)
+                Spacer()
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(num)
+                    .font(.system(size: 38, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text(unit)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(Theme.textDim)
+            }
+            AreaChart(values: series, maxValue: chartMax, gradient: gradient, tint: tint)
+                .frame(height: 44)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+    }
+
+    private var stats: some View {
+        HStack(spacing: 10) {
+            stat("PEAK ↓", Format.speedString(monitor.peakDown))
+            stat("PEAK ↑", Format.speedString(monitor.peakUp))
+            stat("SESSION", Format.total(monitor.sessionDown + monitor.sessionUp))
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 9, weight: .bold)).tracking(1.1).foregroundStyle(Theme.textDim)
+            Text(value).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+    }
+}
